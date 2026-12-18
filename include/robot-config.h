@@ -35,4 +35,28 @@ extern motor rightBackBottomMotor;
 
 extern gps GPS;
 
+/*---------------------------------------------------------------------------*/
+/*  Intake (code in src/intake.cpp)                                          */
+/*---------------------------------------------------------------------------*/
+
+// TODO: these ports are placeholders; set them to how the intake is wired.
+#define INTAKE_PORT_1       PORT14
+
+// A V5 Distance Sensor pointed across the intake, so it sees an object once
+// it's inside. The AI needs this to know it picked something up. If it isn't
+// fitted (or set INTAKE_HAS_SENSOR to 0), the code falls back to treating
+// "intake stalled" as "probably holding something".
+#define INTAKE_HAS_SENSOR   1
+#define INTAKE_SENSOR_PORT  PORT15
+
+extern motor IntakeMotor1;
+extern motor_group IntakeMotors;
+#if INTAKE_HAS_SENSOR
+extern distance IntakeSensor;
+#endif
+
+// The driver controller. (JAR's arcade drive reads controller(primary)
+// directly; that's the same physical controller.)
+extern controller Controller1;
+
 void  vexcodeInit( void );

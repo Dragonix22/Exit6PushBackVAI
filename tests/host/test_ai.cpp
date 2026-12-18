@@ -11,6 +11,10 @@ namespace vex {
 uint32_t g_now_ms = 1000;
 double g_motor_deg[22];
 double g_motor_vel[22];
+double g_motor_volt[22];
+double g_motor_amp[22];
+double g_dist_mm[22];
+bool g_unplugged[22];
 double g_gyro_rot = 0;
 double g_gps_x_mm = 0, g_gps_y_mm = 0, g_gps_h = 0;
 int g_gps_q = 100;
@@ -322,6 +326,112 @@ static void test_sg12_endgame() {
   g_gps_q = 100;
 }
 
+static void intake_step(int n) {
+  for (int i = 0; i < n; i++) {
+    g_now_ms += 10;
+    intake.update();
+  }
+}
+
+// Step until the intake leaves `m` (or max_ms passes); returns ms waited.
+static int intake_until_not(Intake::Mode m, int max_ms) {
+  int t = 0;
+  while (intake.mode() == m && t < max_ms) { intake_step(1); t += 10; }
+  return t;
+}
+
+static void test_intake() {
+  using namespace ai;
+  using namespace ai::field;
+  const int M = INTAKE_PORT_1, S = INTAKE_SENSOR_PORT;
+  g_unplugged[S] = false;
+  g_dist_mm[S] = 3000;  // nothing inside
+  g_motor_vel[M] = 80;  // spinning freely
+  intake.stop();
+  intake_step(5);
+
+  // grab(): runs in until the sensor sees something for detect_ms, then holds.
+  uint32_t grabs0 = intake.grabs();
+  intake.grab();
+  intake_step(20);
+  CHECK(intake.mode() == Intake::GRAB && g_motor_volt[M] > 11.0, "grab should run in at full power");
+  g_dist_mm[S] = 30;
+  intake_step(2);  // 20 ms: shorter than detect_ms
+  CHECK(intake.mode() == Intake::GRAB, "a 20 ms flicker should not count as an object");
+  intake_step(6);
+  CHECK(intake.mode() == Intake::HOLD && intake.grabs() == grabs0 + 1, "grab -> HOLD once the object is seen");
+
+  // A held object falls out -> OFF, and drops() goes up.
+  uint32_t drops0 = intake.drops();
+  g_dist_mm[S] = 3000;
+  intake_step(20);  // 200 ms < lost_ms
+  CHECK(intake.mode() == Intake::HOLD, "brief sensor gap should not drop the object");
+  intake_step(15);
+  CHECK(intake.mode() == Intake::OFF && intake.drops() == drops0 + 1, "object lost -> OFF");
+
+  // Anti-jam: running in, stalled, nothing inside -> back out, then retry.
+  g_motor_vel[M] = 0;
+  intake.in();
+  int t = intake_until_not(Intake::IN, 2000);
+  CHECK(intake.mode() == Intake::UNJAM && g_motor_volt[M] < 0, "jam should reverse the intake");
+  CHECK(t >= (int)(intake.spinup_ms + intake.stall_ms) && t <= (int)(intake.spinup_ms + intake.stall_ms) + 40,
+        "jam detected after %d ms", t);
+  intake.in();  // driver still holding R1: must not cut the un-jam short
+  t = intake_until_not(Intake::UNJAM, 2000);
+  CHECK(near(t, intake.unjam_ms, 10) && intake.mode() == Intake::IN, "un-jam lasted %d ms", t);
+  // Still jammed: gives up after max_unjams tries. (Driver control only sends
+  // in() when R1 is first pressed, so after giving up R1 must be re-pressed.)
+  for (int i = 0; i < 600 && intake.mode() != Intake::OFF; i++) intake_step(1);
+  CHECK(intake.mode() == Intake::OFF, "should give up after %d un-jams", intake.max_unjams);
+  intake.in();
+  CHECK(intake.mode() == Intake::IN, "re-pressing R1 should try again");
+
+  // A stall WITH an object inside is a full intake, not a jam.
+  g_dist_mm[S] = 30;
+  intake.in();
+  intake_step(100);
+  CHECK(intake.mode() == Intake::IN, "stall with an object inside must not un-jam");
+
+  // No sensor plugged in: grab() finishes when the intake stalls.
+  g_unplugged[S] = true;
+  g_dist_mm[S] = 3000;
+  intake.stop();
+  intake_step(1);
+  g_motor_vel[M] = 80;
+  intake.grab();
+  intake_step(40);
+  CHECK(intake.mode() == Intake::GRAB, "no sensor, spinning freely: still grabbing");
+  g_motor_vel[M] = 0;
+  intake_step(30);
+  CHECK(intake.mode() == Intake::HOLD, "no sensor: a stall counts as got it");
+  intake.in();
+  intake_step(100);
+  CHECK(intake.mode() == Intake::IN, "no sensor: stalls are never treated as jams");
+  g_unplugged[S] = false;
+
+  // mech::holding() notices when the intake drops the object.
+  g_motor_vel[M] = 80;
+  g_dist_mm[S] = 30;
+  intake.stop();
+  intake.grab();
+  intake_step(10);
+  mech::set_held(RED_YELLOW_PIN);
+  CHECK(mech::holding(), "should be holding");
+  g_dist_mm[S] = 3000;
+  intake_step(40);
+  CHECK(!mech::holding() && mech::held_class() == NO_CLASS, "dropped object still counted as held");
+
+  // B in driver test mode blocks motion: moves refuse to start.
+  block_motion(true);
+  MoveResult r = go_to(10, 10);
+  CHECK(r == MOVE_ABORTED, "blocked move should be ABORTED, got %s", move_result_name(r));
+  block_motion(false);
+  CHECK(!driver_test::busy(), "no test should be running");
+
+  intake.stop();
+  g_dist_mm[S] = 3000;
+}
+
 static void test_deadline() {
   using namespace ai;
   set_deadline(g_now_ms);
@@ -361,6 +471,7 @@ int main() {
   test_reanchoring();
   test_planner();
   test_sg12_endgame();
+  test_intake();
   test_deadline();
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;

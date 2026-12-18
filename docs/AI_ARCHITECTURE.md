@@ -18,7 +18,7 @@ GPS sensor ------------------------------> PoseEstimator  |
                                          JAR odom <-- WorldModel <--> TeamLink <--VEXlink--> other robot
                                               |           |
                                               v           v
-                                   motion (abortable) <-- Planner -> Task -> actions -> mech (stubs)
+                                   motion (abortable) <-- Planner -> Task -> actions -> mech -> Intake
 ```
 
 One background task (`ai_task` in `src/ai/ai_main.cpp`, 50 Hz) runs pose
@@ -34,13 +34,15 @@ block; the background task can interrupt their moves.
 | `include/robot-config.h`, `src/robot-config.cpp` | Devices. GPS and VEXlink radio ports, GPS offsets |
 | `src/main.cpp` | Isolation selector, period routing, status screen, test match button |
 | `src/autons.cpp` | JAR tests + Isolation routine templates (`iso_score_preload`, `iso_midfield`) |
+| `include/intake.h`, `src/intake.cpp` | Intake: in/out/grab/hold, distance-sensor detection, anti-jam. Used by driver control and the AI |
+| `include/driver_test.h`, `src/driver_test.cpp` | Driver control for testing (off-field only): drive, intake buttons, test menu on the controller |
 | `include/ai/field.h` | Field frame, VEX AI goal/toggle/loader positions, quadrants, point values |
 | `src/ai/pose.cpp` | GPS + odom complementary filter that corrects JAR's odom in place |
 | `src/ai/world_model.cpp` | Object tracks with confidence, toggle and goal beliefs, partner info, score estimate |
 | `src/ai/team_link.cpp` | VEXlink protocol (STATE 10 Hz, FIELD ~3 Hz, EVENTs sent 3x) |
 | `src/ai/motion.cpp` | JAR moves that stop on deadline or when stuck |
 | `src/ai/strategy.cpp` | Planner: best expected margin per second; endgame parking |
-| `src/ai/actions.cpp` | Behaviors for each task, and **mechanism stubs** (`ai::mech`) |
+| `src/ai/actions.cpp` | Behaviors for each task, and `ai::mech` (intake is real; scoring is simulated) |
 | `src/ai/logger.cpp` | CSV logs on the Brain's SD card (`ai_000.csv`, ...) |
 | `src/ai/ai_jetson.cpp` | VEX's Jetson serial class, unchanged |
 | `tests/host/` | Unit tests that run this code on a laptop (`sh tests/host/run_tests.sh`) |
@@ -86,9 +88,27 @@ task, and `correct_position()` for GPS fusion.
 4. If a match is replayed, **restart the program** (the Isolation/Interaction
    flag only resets on restart).
 
-Not connected to a field? The controller drives normally, and the **TEST MATCH**
-button on the Brain screen runs a full 15 s + 1:45 practice match (controller B
-stops it).
+Not connected to a field? `usercontrol` runs **driver test mode**
+(`src/driver_test.cpp`):
+
+| Control | Does |
+|---|---|
+| Left stick up/down, right stick left/right | Arcade drive |
+| R1 / R2 (hold) | Intake in / out |
+| L1 | Grab: intake until something is inside, then hold. Again to stop |
+| Left / Right | Pick a test (top line of the controller screen) |
+| A | Run the test |
+| **B** | **Stop everything**: test, intake, drive, TEST MATCH |
+| Y | Re-seed position from the GPS |
+| Up / Down | Middle line: pose / intake / AI status |
+
+Tests: Grab, Release, Get nearest object, Score held, Planner: 1 task, Nearest
+toggle, Drive to park, Face center, Drive 24 in, Turn 90. The bottom line shows
+the result, and the controller buzzes when a test finishes. Add a test by
+writing a function in `driver_test.cpp` and adding it to the `TESTS` table.
+
+The **TEST MATCH** button on the Brain screen runs a full 15 s + 1:45 practice
+match (controller B stops it).
 
 ## Setup checklist
 
@@ -102,13 +122,20 @@ stops it).
 - [ ] On a real field, confirm the status screen's GPS pose and "side" are right
       from each starting spot, then check the goal/toggle/loader positions in
       `field.h` by driving the robot to them.
+- [ ] Intake: set `INTAKE_PORT_1` / `INTAKE_SENSOR_PORT` in `robot-config.h`, and the
+      cartridge in `robot-config.cpp`. If R1 pushes objects out, flip the motor's
+      reversed flag. Add a second motor to `IntakeMotors` if the intake has two.
+- [ ] Intake sensor: put an object in the intake, set the middle controller line to
+      the intake page (Up/Down), and set `detect_mm` in `src/intake.cpp` a bit
+      above the reading you see.
 - [ ] SD card in each Brain for logs.
 
 ## Not done yet (on purpose)
 
-- **Mechanisms.** `ai::mech` is a stub. With `mech::simulate = true` (default)
-  the robot drives the whole plan and pretends intake/scoring worked, which is
-  enough to test navigation, the planner, VEXlink and logging now.
+- **Scoring and toggle mechanisms.** The intake is real; scoring isn't built.
+  With `mech::simulate_scoring = true` (default), `place()` pushes the object out
+  in front of the goal and `flip_toggle()` just waits, so the whole AI loop can
+  be tested now. Set `simulate_intake = true` to test without an intake.
 - **Opponent robots.** The official model doesn't detect robots. Collisions are
   handled only by stuck detection + `escape()`. A robot class on the Jetson
   would let the planner avoid them.

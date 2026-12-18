@@ -189,7 +189,8 @@ void pre_auton() {
         current_auton_selection = (current_auton_selection + 1) % NUM_ROUTINES;
       } else if (y < 75) {
         ai::alliance_mode = (ai::AllianceMode)((ai::alliance_mode + 1) % 3);
-      } else if (!comp && y > 190 && x > 300 && !ai::test_match_running()) {
+      } else if (!comp && y > 190 && x > 300 && !ai::test_match_running() &&
+                 !driver_test::busy()) {
         ai::start_test_match(routines[current_auton_selection].fn);
       }
     }
@@ -223,7 +224,10 @@ void autonomous(void) {
  * Driver-control callback. Section 7 treats the Interaction Period like the
  * Driver Controlled Period, but robots stay autonomous and no human may drive.
  * So when connected to a field (or competition switch) this runs the AI.
- * Only when NOT connected (bench/practice) does the controller drive the robot.
+ *
+ * NOT connected (bench / practice): driver test mode. Arcade drive, intake on
+ * R1/R2/L1, and a test menu on the controller screen. B stops everything.
+ * All the controls are listed in include/driver_test.h.
  */
 
 void usercontrol(void) {
@@ -233,18 +237,8 @@ void usercontrol(void) {
     return;
   }
 
-  while (1) {
-    if (ai::test_match_running()) {
-      // Practice safety stop. Never used under field control.
-      if (controller(primary).ButtonB.pressing()) ai::emergency_stop();
-    } else {
-      //Replace this line with chassis.control_tank(); for tank drive
-      //or chassis.control_holonomic(); for holo drive.
-      chassis.control_arcade();
-    }
-    wait(20, msec); // Sleep the task for a short amount of time to
-                    // prevent wasted resources.
-  }
+  // For tank drive, change chassis.control_arcade() in src/driver_test.cpp.
+  driver_test::run();
 }
 
 //

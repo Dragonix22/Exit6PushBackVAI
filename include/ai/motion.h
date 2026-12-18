@@ -33,6 +33,11 @@ MoveResult approach(float x, float y, float standoff, float max_volt = 10.0f);
 // Abort the move in progress (any task may call this).
 void request_abort();
 
+// While blocked, every new move returns MOVE_ABORTED without moving. Use it
+// to stop a multi-move behavior for good (request_abort only stops the
+// current move, and the behavior might start another).
+void block_motion(bool blocked);
+
 // Any move still running at this system time (ms) is stopped. 0 = no deadline.
 // The match code uses this so a behavior can't eat the time needed to park.
 void set_deadline(uint32_t system_ms);

@@ -10,8 +10,12 @@ for id in 1 2; do
   $CXX -std=gnu++11 -fno-exceptions -fno-rtti -fshort-enums -w \
     -Dprivate=public -Dprotected=public -DVexV5 -DROBOT_ID=$id \
     -Iinclude -Itests/host/fake_vex \
-    src/JAR-Template/*.cpp src/autons.cpp src/robot-config.cpp src/ai/*.cpp \
+    src/JAR-Template/*.cpp src/autons.cpp src/robot-config.cpp src/intake.cpp \
+    src/driver_test.cpp src/ai/*.cpp \
     tests/host/test_ai.cpp -o build/host_tests_$id
   echo "ROBOT_ID=$id:"
   ./build/host_tests_$id
+  # main.cpp has its own main(), so it is only compile-checked.
+  $CXX -std=gnu++11 -fsyntax-only -fno-exceptions -fshort-enums -w -DVexV5 -DROBOT_ID=$id \
+    -Iinclude -Itests/host/fake_vex src/main.cpp
 done

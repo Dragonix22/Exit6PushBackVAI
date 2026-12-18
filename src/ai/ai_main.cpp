@@ -139,6 +139,15 @@ void init() {
   s_started = true;
 }
 
+Alliance refresh_alliance() {
+  Pose p = pose.get();
+  if (alliance_mode == ALLIANCE_FORCE_RED) s_alliance = RED;
+  else if (alliance_mode == ALLIANCE_FORCE_BLUE) s_alliance = BLUE;
+  else s_alliance = side_of(p.x, p.y);
+  world.us = s_alliance;  // keeps objects already seen
+  return s_alliance;
+}
+
 /*------------------------------- periods -----------------------------------*/
 void run_isolation(Routine scripted) {
   s_period = ISOLATION;
@@ -147,11 +156,8 @@ void run_isolation(Routine scripted) {
   odom_constants();
 
   if (!pose.seeded()) pose.seed_from_gps(250);
+  refresh_alliance();
   Pose p = pose.get();
-  if (alliance_mode == ALLIANCE_FORCE_RED) s_alliance = RED;
-  else if (alliance_mode == ALLIANCE_FORCE_BLUE) s_alliance = BLUE;
-  else s_alliance = side_of(p.x, p.y);
-  world.us = s_alliance;  // keep objects already seen before the match
 
   log::event("ISOLATION start alliance=%s pose=(%.1f,%.1f,%.0f) seeded=%d",
              s_alliance == RED ? "RED" : "BLUE", p.x, p.y, p.heading, pose.seeded());

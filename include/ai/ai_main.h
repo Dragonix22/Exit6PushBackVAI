@@ -37,6 +37,9 @@ int  current_task();    // TaskType being executed (for the screen/link)
 enum AllianceMode { ALLIANCE_AUTO, ALLIANCE_FORCE_RED, ALLIANCE_FORCE_BLUE };
 extern AllianceMode alliance_mode;
 field::Alliance alliance();
+// Work out our alliance now (forced setting, or which side the GPS says we're
+// on) and tell the world model. Isolation does this; so does driver test mode.
+field::Alliance refresh_alliance();
 
 // Practice without field control: 15 s Isolation + 105 s Interaction,
 // with the same thread kills a real field does at the end of each period.

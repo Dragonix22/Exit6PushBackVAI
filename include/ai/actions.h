@@ -2,10 +2,10 @@
 /*---------------------------------------------------------------------------*/
 /*  Behaviors: how a planner Task is carried out with motion + mechanisms.   */
 /*                                                                           */
-/*  The mechanism layer (ai::mech) is a STUB until the robots are built.     */
-/*  With mech::simulate = true, the robot drives the whole plan and pretends */
-/*  the intake/scoring worked, which is enough to test navigation, the       */
-/*  planner, VEXlink and logging on a real field today.                      */
+/*  ai::mech is the AI's view of the mechanisms. The intake is real          */
+/*  (src/intake.cpp). Scoring isn't built yet: with simulate_scoring = true  */
+/*  place() pushes the object out at the goal, so the whole AI loop can be   */
+/*  tested on a field today.                                                 */
 /*---------------------------------------------------------------------------*/
 
 namespace ai {
@@ -21,10 +21,12 @@ void escape();
 
 namespace mech {
 
-extern bool simulate;   // pretend mechanisms work (no hardware yet)
+extern bool simulate_intake;   // pretend the intake works (no hardware)
+extern bool simulate_scoring;  // pretend scoring/toggles work (no hardware yet)
 
 void init();
-void stop();
+void stop();    // stop mechanisms, but keep holding a held object
+void cancel();  // abort a running intake_finish() and stop the intake
 
 bool holding();
 int  held_class();      // field::ObjClass or NO_CLASS

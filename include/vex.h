@@ -25,6 +25,8 @@
 #include "JAR-Template/util.h"
 #include "JAR-Template/PID.h"
 #include "autons.h"
+#include "intake.h"
+#include "driver_test.h"
 
 // VEX AI: official Jetson comms (from VEX-Robotics/VAIC_26_27) + our AI code
 #include "ai/ai_jetson.h"

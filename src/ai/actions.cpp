@@ -188,66 +188,104 @@ TaskResult run_task(const Task &t) {
   }
 }
 
-/*--------------------------- mechanism stubs -------------------------------*/
-// TODO: replace these with the real intake / lift / claw code once the robots
-// exist. Keep the same function names so the behaviors above don't change.
+/*----------------------------- mechanisms ----------------------------------*/
+// The intake is real (src/intake.cpp). Scoring and toggle mechanisms aren't
+// built yet: while simulate_scoring is true, place() pushes the object out in
+// front of the goal and flip_toggle() just waits, so the whole AI loop can be
+// tested on a field. Keep these function names when the real code goes in,
+// so the behaviors above don't change.
 namespace mech {
 
-bool simulate = true;
+bool simulate_intake = false;
+bool simulate_scoring = true;
 
 static bool s_holding = false;
 static int  s_held = NO_CLASS;
+static uint32_t s_drops_at_grab = 0;
+static volatile bool s_cancel = false;
 
 void init() {
-  // TODO: set brake modes, home the lift, close the claw, etc.
+  intake.init();
 }
 
 void stop() {
-  // TODO: stop intake/lift motors.
+  if (simulate_intake) return;
+  // Keep a held object; stop everything else.
+  if (s_holding) intake.hold();
+  else intake.stop();
 }
 
-bool holding() { return s_holding; }
-int held_class() { return s_holding ? s_held : NO_CLASS; }
+void cancel() {
+  s_cancel = true;
+  if (!simulate_intake) intake.stop();
+}
+
+bool holding() {
+  // The intake noticed the object fell out since we grabbed it.
+  if (s_holding && !simulate_intake && intake.drops() != s_drops_at_grab) {
+    log::event("MECH dropped the held object");
+    s_holding = false;
+    s_held = NO_CLASS;
+  }
+  return s_holding;
+}
+
+int held_class() { return holding() ? s_held : NO_CLASS; }
 
 void set_held(int cls) {
   s_held = cls;
   s_holding = true;
+  s_drops_at_grab = intake.drops();
 }
 
 void intake_begin() {
-  // TODO: spin the intake.
+  s_cancel = false;
+  if (!simulate_intake) intake.grab();
 }
 
 bool intake_finish(uint32_t timeout_ms) {
-  if (simulate) {
+  if (simulate_intake) {
     wait(300, msec);
     s_holding = true;
     return true;
   }
   timer t;
   while (t.time() < timeout_ms) {
-    // TODO: return true once a distance/optical sensor sees the object:
-    //   if (IntakeDistance.objectDistance(mm) < 40) { stop(); s_holding = true; return true; }
+    if (s_cancel) break;
+    Intake::Mode m = intake.mode();
+    if (m == Intake::HOLD) {
+      s_holding = true;
+      s_drops_at_grab = intake.drops();
+      return true;
+    }
+    if (m == Intake::OFF) break;  // gave up after jamming
     wait(10, msec);
   }
-  stop();
+  if (intake.mode() != Intake::HOLD) intake.stop();
   return false;
 }
 
 bool place() {
-  if (simulate) {
-    wait(500, msec);
+  if (simulate_scoring) {
+    // Stand-in until the scoring mechanism exists: push the object out.
+    if (!simulate_intake) {
+      intake.out();
+      wait(600, msec);
+      intake.stop();
+    } else {
+      wait(500, msec);
+    }
     s_holding = false;
     s_held = NO_CLASS;
     return true;
   }
-  // TODO: lift / release sequence. Return false if it didn't work.
+  // TODO: real scoring sequence. Return false if it didn't work.
   return false;
 }
 
 bool flip_toggle(field::Alliance want) {
   (void)want;
-  if (simulate) {
+  if (simulate_scoring) {
     wait(400, msec);
     return true;
   }
@@ -258,7 +296,11 @@ bool flip_toggle(field::Alliance want) {
 void release_all() {
   s_holding = false;
   s_held = NO_CLASS;
-  // TODO: open claw / reverse intake.
+  if (!simulate_intake) {
+    intake.out();
+    wait(400, msec);
+    intake.stop();
+  }
 }
 
 }  // namespace mech

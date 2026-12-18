@@ -42,10 +42,30 @@ gps GPS = gps(GPS_PORT, 0.0, 0.0, mm, 0.0);
 gps GPS = gps(GPS_PORT, 0.0, 0.0, mm, 0.0);
 #endif
 
-// Catch two devices on the same Smart Port at compile time.
+// Intake. One motor for now. To add a second, make IntakeMotor2 the same way
+// (with its own port define) and list both: motor_group(IntakeMotor1, IntakeMotor2).
+// TODO: set the cartridge and direction to match the real intake. If holding
+// R1 in driver control pushes objects OUT, flip false -> true.
+motor IntakeMotor1 = motor(INTAKE_PORT_1, ratio6_1, false);
+motor_group IntakeMotors = motor_group(IntakeMotor1);
+#if INTAKE_HAS_SENSOR
+distance IntakeSensor = distance(INTAKE_SENSOR_PORT);
+#endif
+
+controller Controller1 = controller(primary);
+
+// Catch two devices on the same Smart Port at compile time. (The drive motor
+// ports aren't in this list; check those by eye.)
 static_assert(INERTIAL_PORT != GPS_PORT, "Inertial and GPS are on the same port");
 static_assert(INERTIAL_PORT != LINK_RADIO_PORT, "Inertial and VEXlink radio are on the same port");
 static_assert(GPS_PORT != LINK_RADIO_PORT, "GPS and VEXlink radio are on the same port");
+static_assert(INTAKE_PORT_1 != INERTIAL_PORT && INTAKE_PORT_1 != GPS_PORT &&
+              INTAKE_PORT_1 != LINK_RADIO_PORT, "Intake motor shares a port");
+#if INTAKE_HAS_SENSOR
+static_assert(INTAKE_SENSOR_PORT != INERTIAL_PORT && INTAKE_SENSOR_PORT != GPS_PORT &&
+              INTAKE_SENSOR_PORT != LINK_RADIO_PORT && INTAKE_SENSOR_PORT != INTAKE_PORT_1,
+              "Intake sensor shares a port");
+#endif
 
 void vexcodeInit( void ) {
   // nothing to initialize

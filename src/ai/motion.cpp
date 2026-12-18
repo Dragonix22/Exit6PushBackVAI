@@ -16,6 +16,7 @@ static volatile int  s_reason = MOVE_DONE;
 static uint32_t      s_deadline = 0;
 static uint32_t      s_start_ms = 0;
 static uint32_t      s_slow_since = 0;
+static volatile bool s_blocked = false;
 
 static float angle_diff(float a, float b) {
   float d = a - b;
@@ -46,9 +47,16 @@ void request_abort() {
   if (s_active) abort_with(MOVE_ABORTED);
 }
 
-static bool begin(MoveKind kind, float tx, float ty, float th) {
+void block_motion(bool blocked) {
+  s_blocked = blocked;
+  if (blocked) request_abort();
+}
+
+// Returns MOVE_DONE if the move may start, otherwise why it can't.
+static MoveResult begin(MoveKind kind, float tx, float ty, float th) {
   uint32_t now = now_ms();
-  if (s_deadline != 0 && now >= s_deadline) return false;  // no time left
+  if (s_blocked) return MOVE_ABORTED;
+  if (s_deadline != 0 && now >= s_deadline) return MOVE_DEADLINE;  // no time left
   s_kind = kind;
   s_tx = tx;
   s_ty = ty;
@@ -58,7 +66,7 @@ static bool begin(MoveKind kind, float tx, float ty, float th) {
   s_slow_since = 0;
   chassis.motion_abort = false;
   s_active = true;
-  return true;
+  return MOVE_DONE;
 }
 
 static MoveResult end() {
@@ -103,7 +111,7 @@ void supervisor_tick() {
 
 /*-------------------------------- moves ------------------------------------*/
 MoveResult go_to(float x, float y, float max_volt, float timeout_ms) {
-  if (!begin(KIND_LINEAR, x, y, 0)) return MOVE_DEADLINE;
+  { MoveResult b = begin(KIND_LINEAR, x, y, 0); if (b != MOVE_DONE) return b; }
   chassis.drive_to_point(x, y, chassis.drive_min_voltage, max_volt,
                          chassis.heading_max_voltage, chassis.drive_settle_error,
                          chassis.drive_settle_time, timeout_ms);
@@ -111,7 +119,7 @@ MoveResult go_to(float x, float y, float max_volt, float timeout_ms) {
 }
 
 MoveResult go_to_pose(float x, float y, float heading, float max_volt, float timeout_ms) {
-  if (!begin(KIND_LINEAR, x, y, heading)) return MOVE_DEADLINE;
+  { MoveResult b = begin(KIND_LINEAR, x, y, heading); if (b != MOVE_DONE) return b; }
   chassis.drive_to_pose(x, y, heading, chassis.boomerang_lead, chassis.boomerang_setback,
                         chassis.drive_min_voltage, max_volt, chassis.heading_max_voltage,
                         chassis.drive_settle_error, chassis.drive_settle_time, timeout_ms);
@@ -119,7 +127,7 @@ MoveResult go_to_pose(float x, float y, float heading, float max_volt, float tim
 }
 
 MoveResult turn_to(float heading, float timeout_ms) {
-  if (!begin(KIND_TURN, 0, 0, heading)) return MOVE_DEADLINE;
+  { MoveResult b = begin(KIND_TURN, 0, 0, heading); if (b != MOVE_DONE) return b; }
   chassis.turn_to_angle(heading, chassis.turn_max_voltage, chassis.turn_settle_error,
                         chassis.turn_settle_time, timeout_ms);
   return end();
@@ -129,7 +137,7 @@ MoveResult turn_toward(float x, float y, float timeout_ms) {
   Pose p = pose.get();
   float h = atan2f(x - p.x, y - p.y) * 180.0f / (float)M_PI;
   if (h < 0) h += 360.0f;
-  if (!begin(KIND_TURN, 0, 0, h)) return MOVE_DEADLINE;
+  { MoveResult b = begin(KIND_TURN, 0, 0, h); if (b != MOVE_DONE) return b; }
   chassis.turn_to_point(x, y, 0, chassis.turn_max_voltage, chassis.turn_settle_error,
                         chassis.turn_settle_time, timeout_ms);
   return end();
@@ -138,8 +146,8 @@ MoveResult turn_toward(float x, float y, float timeout_ms) {
 MoveResult drive(float inches, float max_volt, float timeout_ms) {
   Pose p = pose.get();
   float r = p.heading * (float)M_PI / 180.0f;
-  if (!begin(KIND_LINEAR, p.x + inches * sinf(r), p.y + inches * cosf(r), p.heading))
-    return MOVE_DEADLINE;
+  MoveResult b = begin(KIND_LINEAR, p.x + inches * sinf(r), p.y + inches * cosf(r), p.heading);
+  if (b != MOVE_DONE) return b;
   chassis.drive_distance(inches, p.heading, max_volt, chassis.heading_max_voltage,
                          chassis.drive_settle_error, chassis.drive_settle_time, timeout_ms);
   return end();
