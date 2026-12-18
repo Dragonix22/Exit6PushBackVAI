@@ -54,18 +54,33 @@ distance IntakeSensor = distance(INTAKE_SENSOR_PORT);
 
 controller Controller1 = controller(primary);
 
-// Catch two devices on the same Smart Port at compile time. (The drive motor
-// ports aren't in this list; check those by eye.)
-static_assert(INERTIAL_PORT != GPS_PORT, "Inertial and GPS are on the same port");
-static_assert(INERTIAL_PORT != LINK_RADIO_PORT, "Inertial and VEXlink radio are on the same port");
-static_assert(GPS_PORT != LINK_RADIO_PORT, "GPS and VEXlink radio are on the same port");
-static_assert(INTAKE_PORT_1 != INERTIAL_PORT && INTAKE_PORT_1 != GPS_PORT &&
-              INTAKE_PORT_1 != LINK_RADIO_PORT, "Intake motor shares a port");
+// Two devices on the same Smart Port. The VEX SDK's PORTn values aren't
+// compile-time constants, so this is checked when the program starts, and
+// pre_auton shows the clash in red at the top of the Brain screen. (Drive
+// motor ports aren't in this list; check those by eye.)
+const char *port_clash() {
+  struct Use { const char *name; int32_t port; };
+  const Use uses[] = {
+    {"Inertial", INERTIAL_PORT},
+    {"GPS", GPS_PORT},
+    {"VEXlink radio", LINK_RADIO_PORT},
+    {"Intake motor", INTAKE_PORT_1},
 #if INTAKE_HAS_SENSOR
-static_assert(INTAKE_SENSOR_PORT != INERTIAL_PORT && INTAKE_SENSOR_PORT != GPS_PORT &&
-              INTAKE_SENSOR_PORT != LINK_RADIO_PORT && INTAKE_SENSOR_PORT != INTAKE_PORT_1,
-              "Intake sensor shares a port");
+    {"Intake sensor", INTAKE_SENSOR_PORT},
 #endif
+  };
+  const int n = sizeof(uses) / sizeof(uses[0]);
+  static char msg[64];
+  for (int a = 0; a < n; a++) {
+    for (int b = a + 1; b < n; b++) {
+      if (uses[a].port == uses[b].port) {
+        snprintf(msg, sizeof(msg), "%s + %s", uses[a].name, uses[b].name);
+        return msg;
+      }
+    }
+  }
+  return 0;
+}
 
 void vexcodeInit( void ) {
   // nothing to initialize

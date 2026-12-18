@@ -170,8 +170,14 @@ void pre_auton() {
     Brain.Screen.clearScreen();
     // ai::screen_print, not Brain.Screen.printAt, for text with strings in it
     // (see the note in include/ai/ai_main.h).
-    ai::screen_print(5, 20, "Exit6 VAI  %s robot  battery %d%%",
-                     ROBOT_ID == ROBOT_BIG ? "24in" : "18in", (int)Brain.Battery.capacity());
+    if (port_clash()) {
+      Brain.Screen.setPenColor(red);
+      ai::screen_print(5, 20, "PORT CLASH: %s", port_clash());
+      Brain.Screen.setPenColor(white);
+    } else {
+      ai::screen_print(5, 20, "Exit6 VAI  %s robot  battery %d%%",
+                       ROBOT_ID == ROBOT_BIG ? "24in" : "18in", (int)Brain.Battery.capacity());
+    }
     ai::screen_print(5, 40, "ISO: %s", routines[current_auton_selection].name);
     ai::screen_print(5, 60, "Alliance: %s", alliance_mode_name());
     ai::draw_status(90);

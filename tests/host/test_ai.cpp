@@ -25,6 +25,10 @@ double g_gyro_rot = 0;
 double g_gps_x_mm = 0, g_gps_y_mm = 0, g_gps_h = 0;
 int g_gps_q = 100;
 std::vector<uint8_t> g_link_tx;
+extern const int32_t PORT1 = 0, PORT2 = 1, PORT3 = 2, PORT4 = 3, PORT5 = 4, PORT6 = 5,
+  PORT7 = 6, PORT8 = 7, PORT9 = 8, PORT10 = 9, PORT11 = 10, PORT12 = 11,
+  PORT13 = 12, PORT14 = 13, PORT15 = 14, PORT16 = 15, PORT17 = 16, PORT18 = 17,
+  PORT19 = 18, PORT20 = 19, PORT21 = 20, PORT22 = 21;
 }
 using namespace vex;
 
@@ -438,6 +442,10 @@ static void test_intake() {
   g_dist_mm[S] = 3000;
 }
 
+static void test_port_clash() {
+  CHECK(port_clash() == 0, "default ports should not clash, got: %s", port_clash() ? port_clash() : "");
+}
+
 static void test_deadline() {
   using namespace ai;
   set_deadline(g_now_ms);
@@ -478,6 +486,7 @@ int main() {
   test_planner();
   test_sg12_endgame();
   test_intake();
+  test_port_clash();
   test_deadline();
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;

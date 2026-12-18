@@ -116,6 +116,7 @@ void init() {
   if (s_started) return;
   log::init();
   log::event("BOOT robot=%d link=%s", ROBOT_ID, TEAM_LINK_NAME);
+  if (port_clash()) log::event("PORT CLASH %s", port_clash());
 
   // Calibrate while the robot sits still before the match, not during
   // Isolation (calibrating there wastes 1-2 of the 15 seconds).

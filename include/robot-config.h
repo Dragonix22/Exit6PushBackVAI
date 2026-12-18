@@ -59,4 +59,8 @@ extern distance IntakeSensor;
 // directly; that's the same physical controller.)
 extern controller Controller1;
 
+// If two of the devices above share a Smart Port, returns which ones (e.g.
+// "GPS + Intake motor"); otherwise 0. Shown in red on the Brain screen.
+const char *port_clash();
+
 void  vexcodeInit( void );
