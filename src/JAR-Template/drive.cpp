@@ -435,7 +435,7 @@ void Drive::set_coordinates(float X_position, float Y_position, float orientatio
   odom.set_position(X_position, Y_position, orientation_deg, get_ForwardTracker_position(), get_SidewaysTracker_position());
   // Only start the odom task once; a second task would double-count motion.
   if(!odom_task_started){
-    odom_task = task(position_track_task);
+    odom_task = vex::task(position_track_task);
     odom_task_started = true;
   }
 }

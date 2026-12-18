@@ -3,6 +3,12 @@
 // math and planner changes without a robot. Run tests/host/run_tests.sh.
 //
 // The build uses -Dprivate=public so tests can poke at internals.
+//
+// Everything below is switched off unless run_tests.sh defines
+// EXIT6_HOST_TEST. The robot build never compiles this folder, and this way
+// VS Code's IntelliSense (which reads it with the real VEX headers) doesn't
+// fill the Problems panel with errors that aren't real.
+#ifdef EXIT6_HOST_TEST
 #include "vex.h"
 #include <stdio.h>
 #include <math.h>
@@ -476,3 +482,5 @@ int main() {
   printf("%d passed, %d failed\n", passes, fails);
   return fails ? 1 : 0;
 }
+
+#endif  // EXIT6_HOST_TEST
